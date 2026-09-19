@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Imprimante 3D</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #0b1017;
+      --panel: #121b26;
+      --panel-border: #263647;
+      --text: #edf4f8;
+      --muted: #8fa3b5;
+      --accent: #31d0aa;
+      --accent-soft: rgba(49, 208, 170, 0.12);
+      --warning: #ffb454;
+      --error: #ff6b6b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      overflow-x: hidden;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(49, 208, 170, 0.12), transparent 34%),
+        linear-gradient(145deg, #0b1017 0%, #111b27 100%);
+    }
+
+    main {
+      width: min(960px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 64px 0;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+
+    .eyebrow {
+      margin: 0 0 10px;
+      color: var(--accent);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 3.8rem);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    #status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 360px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.35;
+      text-align: right;
+    }
+
+    #status::before {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warning);
+      content: "";
+    }
+
+    #status.online {
+      color: var(--accent);
+    }
+
+    #status.online::before {
+      background: var(--accent);
+    }
+
+    #status.error {
+      color: var(--error);
+    }
+
+    #status.error::before {
+      background: var(--error);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .position-card {
+      grid-column: 1 / -1;
+    }
+
+    .objects-card,
+    .controls-card,
+    .error-card,
+    .upload-card {
+      grid-column: 1 / -1;
+    }
+
+    .error-card {
+      display: none;
+      border-color: rgba(255, 107, 107, 0.6);
+      background: rgba(255, 107, 107, 0.08);
+    }
+
+    .error-card.visible {
+      display: block;
+    }
+
+    .error-text {
+      margin: 0 0 14px;
+      color: var(--error);
+    }
+
+    .button-row,
+    .object-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      padding: 9px 12px;
+      border: 1px solid var(--panel-border);
+      border-radius: 5px;
+      color: var(--text);
+      background: #1a2a38;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+    }
+
+    button.danger {
+      border-color: rgba(255, 107, 107, 0.55);
+    }
+
+    .object-button.excluded {
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+
+    .object-hint,
+    .action-result {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .upload-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .upload-row input[type="file"] {
+      display: none;
+    }
+
+    .file-picker {
+      display: inline-block;
+      padding: 9px 12px;
+      border: 1px solid var(--accent);
+      border-radius: 5px;
+      color: var(--text);
+      background: #1a2a38;
+      cursor: pointer;
+    }
+
+    .preview-card {
+      grid-column: 1 / -1;
+    }
+
+    .preview-canvas-wrap {
+      position: relative;
+      min-height: 260px;
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      background: #0b1118;
+      overflow: hidden;
+    }
+
+    #gcode-preview {
+      display: block;
+      width: 100%;
+      height: 360px;
+    }
+
+    .preview-info {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .gcode-list {
+      display: grid;
+      gap: 6px;
+      max-height: 180px;
+      margin-top: 14px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .gcode-item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 10px;
+      border: 1px solid var(--panel-border);
+      border-radius: 5px;
+      background: rgba(11, 16, 23, 0.45);
+    }
+
+    .gcode-name {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 0.84rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .gcode-meta {
+      color: var(--muted);
+      font-size: 0.72rem;
+      white-space: nowrap;
+    }
+
+    .delete-gcode {
+      padding: 5px 8px;
+      color: var(--error);
+      font-size: 0.75rem;
+    }
+
+    .overview-card {
+      grid-column: 1 / -1;
+      min-height: auto;
+    }
+
+    .metric {
+      min-height: 180px;
+      padding: 24px;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      background: rgba(18, 27, 38, 0.86);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.2);
+    }
+
+    .metric.primary {
+      border-color: rgba(49, 208, 170, 0.48);
+      background: linear-gradient(135deg, var(--accent-soft), rgba(18, 27, 38, 0.9));
+    }
+
+    .overview {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 220px;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .overview-state {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .overview-file {
+      margin: 0;
+      overflow-wrap: anywhere;
+      color: var(--text);
+      font-size: 1rem;
+    }
+
+    .progress-value {
+      margin: 0 0 10px;
+      color: var(--text);
+      font-size: 2.6rem;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      text-align: right;
+    }
+
+    .progress-track {
+      height: 10px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #263647;
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--accent);
+      box-shadow: 0 0 14px rgba(49, 208, 170, 0.7);
+      transition: width 0.35s ease;
+    }
+
+    .progress-caption {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    .status-value {
+      margin: 0;
+      font-size: 1.25rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-label {
+      margin: 0 0 6px;
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+    }
+
+    .label {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .value {
+      margin: 0;
+      font-size: clamp(2.4rem, 7vw, 4.6rem);
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    .unit {
+      margin-left: 8px;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .file-name {
+      margin: 0;
+      overflow-wrap: anywhere;
+      color: var(--text);
+      font-size: clamp(1rem, 2.5vw, 1.45rem);
+      font-weight: 600;
+    }
+
+    .telemetry-card {
+      grid-column: 1 / -1;
+    }
+
+    .telemetry-group {
+      grid-column: 1 / -1;
+      margin-top: 20px;
+    }
+
+    .telemetry-group:first-of-type {
+      margin-top: 0;
+    }
+
+    .telemetry-group-title {
+      margin: 0 0 10px;
+      color: var(--accent);
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 10px;
+    }
+
+    .telemetry-item {
+      min-width: 0;
+      overflow: hidden;
+      padding: 12px;
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      background: rgba(11, 16, 23, 0.45);
+    }
+
+    .telemetry-key {
+      display: block;
+      overflow-wrap: anywhere;
+      word-break: normal;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .telemetry-value {
+      display: block;
+      margin-top: 6px;
+      overflow-wrap: anywhere;
+      word-break: normal;
+      color: var(--text);
+      font-size: 0.9rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .position-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 180px;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .bed-wrap {
+      position: relative;
+      width: min(100%, 520px);
+      margin: 0 auto;
+      padding: 0 24px 26px 30px;
+    }
+
+    .bed {
+      position: relative;
+      aspect-ratio: 1;
+      border: 2px solid var(--accent);
+      border-radius: 4px;
+      background-color: #182733;
+      background-image:
+        linear-gradient(rgba(143, 163, 181, 0.12) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(143, 163, 181, 0.12) 1px, transparent 1px);
+      background-size: 20% 20%;
+      box-shadow: inset 0 0 34px rgba(49, 208, 170, 0.08), 0 0 26px rgba(49, 208, 170, 0.08);
+    }
+
+    .bed-objects {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .bed-object {
+      fill: rgba(49, 208, 170, 0.2);
+      stroke: var(--accent);
+      stroke-width: 1.2;
+      cursor: pointer;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .bed-object:hover,
+    .bed-object.current {
+      fill: rgba(255, 180, 84, 0.35);
+      stroke: var(--warning);
+    }
+
+    .bed-object.excluded {
+      fill: rgba(143, 163, 181, 0.12);
+      stroke: var(--muted);
+      stroke-dasharray: 4 3;
+    }
+
+    .bed::before,
+    .bed::after {
+      position: absolute;
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .bed::before {
+      top: -23px;
+      left: 0;
+      content: "Y 220 mm";
+    }
+
+    .bed::after {
+      right: 0;
+      bottom: -23px;
+      content: "X 220 mm";
+    }
+
+    .axis-y {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      color: var(--muted);
+      font-size: 0.75rem;
+      transform: translate(-100%, -50%) rotate(-90deg);
+    }
+
+    .axis-x {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      color: var(--muted);
+      font-size: 0.75rem;
+      transform: translate(0, 100%);
+    }
+
+    .position-marker {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border: 3px solid var(--text);
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 6px rgba(49, 208, 170, 0.2), 0 0 24px var(--accent);
+      transform: translate(-50%, -50%);
+      transition: left 0.35s ease, top 0.35s ease;
+    }
+
+    .position-marker::after {
+      position: absolute;
+      top: 23px;
+      left: 50%;
+      width: max-content;
+      color: var(--text);
+      content: "Buse";
+      font-size: 0.7rem;
+      font-weight: 700;
+      transform: translateX(-50%);
+    }
+
+    .coordinates {
+      display: grid;
+      gap: 12px;
+    }
+
+    .coordinate {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .coordinate-label {
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .coordinate-value {
+      font-size: 1.35rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .z-meter {
+      position: relative;
+      height: 10px;
+      margin: 14px 0 8px;
+      border-radius: 999px;
+      background: #263647;
+    }
+
+    .z-meter-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--accent);
+      box-shadow: 0 0 12px rgba(49, 208, 170, 0.7);
+      transition: width 0.35s ease;
+    }
+
+    .z-range {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 0.7rem;
+    }
+
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-top: 24px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    @media (max-width: 640px) {
+      main {
+        width: min(100% - 20px, 960px);
+        padding: 20px 0;
+      }
+
+      header {
+        display: block;
+        margin-bottom: 16px;
+      }
+
+      h1 {
+        font-size: 2rem;
+      }
+
+      #status {
+        margin-top: 12px;
+        max-width: none;
+        text-align: left;
+      }
+
+      .metrics {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      .metric {
+        min-height: auto;
+        padding: 14px;
+      }
+
+      .label {
+        margin-bottom: 10px;
+        font-size: 0.75rem;
+      }
+
+      .value {
+        font-size: 2.5rem;
+      }
+
+      .position-card {
+        grid-column: auto;
+      }
+
+      .overview-card {
+        grid-column: auto;
+      }
+
+      .telemetry-card {
+        grid-column: auto;
+      }
+
+      .objects-card,
+      .controls-card,
+      .error-card,
+      .upload-card {
+        grid-column: auto;
+      }
+
+      .position-layout {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .bed-wrap {
+        width: min(100%, 300px);
+        padding: 0 18px 22px 24px;
+      }
+
+      .overview {
+        grid-template-columns: 1fr;
+      }
+
+      .progress-value {
+        text-align: left;
+      }
+
+      .status-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 16px;
+      }
+
+      .status-value {
+        font-size: 1rem;
+      }
+
+      .telemetry-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .telemetry-item {
+        padding: 8px;
+      }
+
+      .telemetry-key {
+        font-size: 0.62rem;
+      }
+
+      .telemetry-value {
+        margin-top: 4px;
+        font-size: 0.78rem;
+      }
+
+      .telemetry-group {
+        margin-top: 14px;
+      }
+
+      .gcode-item {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px;
+      }
+
+      .gcode-meta {
+        grid-column: 1;
+      }
+
+      .delete-gcode {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+      }
+
+      footer {
+        margin-top: 14px;
+        font-size: 0.75rem;
+      }
+    }
+
+    @media (min-width: 641px) and (max-width: 900px) {
+      main {
+        width: min(100% - 28px, 760px);
+        padding: 36px 0;
+      }
+
+      .overview {
+        grid-template-columns: minmax(0, 1fr) 170px;
+        gap: 18px;
+      }
+
+      .position-layout {
+        grid-template-columns: minmax(0, 1fr) 150px;
+        gap: 18px;
+      }
+
+      .telemetry-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 400px) {
+      main {
+        width: calc(100% - 14px);
+        padding-top: 14px;
+      }
+
+      h1 {
+        font-size: 1.7rem;
+      }
+
+      .eyebrow {
+        font-size: 0.65rem;
+      }
+
+      .metric {
+        padding: 11px;
+      }
+
+      .status-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .bed-wrap {
+        width: min(100%, 250px);
+      }
+
+      .coordinate-value {
+        font-size: 1.05rem;
+      }
+
+      .telemetry-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <p class="eyebrow">Creality Ender-3 V3 KE</p>
+        <h1>Dashboard Imprimante 3D</h1>
+      </div>
+      <p id="status">Connexion en cours...</p>
+    </header>
+
+    <section class="metrics" aria-label="État de l’imprimante">
+      <article class="metric overview-card">
+        <div class="overview">
+          <div>
+            <p class="label">Travail en cours</p>
+            <p class="overview-state" id="overview-state">--</p>
+            <p class="overview-file" id="overview-file">--</p>
+          </div>
+          <div>
+            <p class="progress-value"><span id="print-progress">--</span><span class="unit">%</span></p>
+            <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+            <div class="progress-caption"><span id="job-elapsed">--</span><span id="job-remaining">--</span></div>
+          </div>
+        </div>
+        <div class="status-grid">
+          <div><p class="status-label">État</p><p class="status-value" id="printer-state">--</p></div>
+          <div><p class="status-label">Couche</p><p class="status-value" id="layer-value">--</p></div>
+          <div><p class="status-label">Vitesse</p><p class="status-value"><span id="speed-value">--</span> mm/s</p></div>
+          <div><p class="status-label">Débit</p><p class="status-value"><span id="flow-value">--</span> %</p></div>
+        </div>
+      </article>
+      <article class="metric primary">
+        <p class="label">Température buse</p>
+        <p class="value"><span id="nozzle-temp">--</span><span class="unit">°C</span></p>
+      </article>
+      <article class="metric">
+        <p class="label">Plateau chauffant</p>
+        <p class="value"><span id="bed-temp">--</span><span class="unit">°C</span></p>
+        <p class="label">Cible <span id="bed-target">--</span> °C</p>
+      </article>
+      <article class="metric position-card">
+        <p class="label">Position de la buse · plateau 220 × 220 mm</p>
+        <div class="position-layout">
+          <div class="bed-wrap">
+            <div class="bed" id="print-bed">
+              <svg class="bed-objects" id="bed-objects" viewBox="0 0 220 220" aria-label="Objets sur le plateau"></svg>
+              <span class="position-marker" id="position-marker"></span>
+            </div>
+            <span class="axis-y">Y</span>
+            <span class="axis-x">X</span>
+          </div>
+          <div class="coordinates">
+            <div class="coordinate">
+              <span class="coordinate-label">X</span>
+              <span class="coordinate-value"><span id="position-x">--</span> mm</span>
+            </div>
+            <div class="coordinate">
+              <span class="coordinate-label">Y</span>
+              <span class="coordinate-value"><span id="position-y">--</span> mm</span>
+            </div>
+            <div class="coordinate">
+              <span class="coordinate-label">Z</span>
+              <span class="coordinate-value"><span id="position-z">--</span> mm</span>
+            </div>
+            <div class="z-meter" aria-label="Hauteur Z sur 240 mm">
+              <div class="z-meter-fill" id="z-meter-fill"></div>
+            </div>
+            <div class="z-range"><span>0 mm</span><span>240 mm</span></div>
+          </div>
+        </div>
+      </article>
+      <article class="metric upload-card">
+        <p class="label">Importer un G-code</p>
+        <div class="upload-row">
+          <input type="file" id="gcode-file" accept=".gcode">
+          <label class="file-picker" for="gcode-file">Importer un fichier</label>
+        </div>
+        <p class="action-result" id="upload-result"></p>
+        <div class="gcode-list" id="gcode-files"></div>
+      </article>
+      <article class="metric preview-card">
+        <p class="label">Aperçu 3D local</p>
+        <div class="upload-row">
+          <input type="file" id="preview-file" accept=".gcode">
+          <label class="file-picker" for="preview-file">Choisir un G-code pour l’aperçu</label>
+        </div>
+        <div class="preview-canvas-wrap">
+          <canvas id="gcode-preview"></canvas>
+        </div>
+        <div class="preview-info">
+          <span id="preview-file-name">Aucun fichier choisi</span>
+          <span id="preview-stats">--</span>
+        </div>
+      </article>
+      <article class="metric error-card" id="error-card">
+        <p class="label">Erreur imprimante</p>
+        <p class="error-text" id="error-text">--</p>
+        <button type="button" id="clear-error">Acquitter l’erreur</button>
+      </article>
+      <article class="metric controls-card">
+        <p class="label">Commandes système</p>
+        <div class="button-row">
+          <button type="button" class="danger" data-action="restartKlipper">Redémarrer Klipper</button>
+          <button type="button" class="danger" data-action="restartFirmware">Redémarrer firmware</button>
+        </div>
+        <p class="action-result" id="action-result"></p>
+      </article>
+      <article class="metric telemetry-card">
+        <p class="label">Toutes les données imprimante</p>
+        <div class="telemetry-grid" id="telemetry-grid"></div>
+      </article>
+    </section>
+
+    <footer>
+      <span>Dernière lecture : <span id="last-update">--</span></span>
+      <span>Cycle réel : <strong id="actual-refresh">--</strong> ms</span>
+      <span>Requête : <strong id="request-duration">--</strong> ms</span>
+    </footer>
+  </main>
+
+  <script>
+    const API_URL = 'http://127.0.0.1:3000/api';
+    const requestBody = {
+      method: 'get',
+      params: {}
+    };
+    const objectsRequestBody = {
+      method: 'get',
+      params: {
+        reqPrintObjects: 1
+      }
+    };
+
+    const elements = {
+      nozzleTemp: document.getElementById('nozzle-temp'),
+      bedTemp: document.getElementById('bed-temp'),
+      bedTarget: document.getElementById('bed-target'),
+      x: document.getElementById('position-x'),
+      y: document.getElementById('position-y'),
+      z: document.getElementById('position-z'),
+      marker: document.getElementById('position-marker'),
+      zMeterFill: document.getElementById('z-meter-fill'),
+      status: document.getElementById('status'),
+      lastUpdate: document.getElementById('last-update'),
+      overviewState: document.getElementById('overview-state'),
+      overviewFile: document.getElementById('overview-file'),
+      printProgress: document.getElementById('print-progress'),
+      progressFill: document.getElementById('progress-fill'),
+      jobElapsed: document.getElementById('job-elapsed'),
+      jobRemaining: document.getElementById('job-remaining'),
+      printerState: document.getElementById('printer-state'),
+      layer: document.getElementById('layer-value'),
+      speed: document.getElementById('speed-value'),
+      flow: document.getElementById('flow-value'),
+      telemetryGrid: document.getElementById('telemetry-grid'),
+      actualRefresh: document.getElementById('actual-refresh'),
+      requestDuration: document.getElementById('request-duration'),
+      bedObjects: document.getElementById('bed-objects'),
+      errorCard: document.getElementById('error-card'),
+      errorText: document.getElementById('error-text'),
+      clearError: document.getElementById('clear-error'),
+      actionResult: document.getElementById('action-result')
+      ,gcodeFile: document.getElementById('gcode-file')
+      ,uploadResult: document.getElementById('upload-result')
+      ,gcodeFiles: document.getElementById('gcode-files')
+      ,previewFile: document.getElementById('preview-file')
+      ,previewCanvas: document.getElementById('gcode-preview')
+      ,previewFileName: document.getElementById('preview-file-name')
+      ,previewStats: document.getElementById('preview-stats')
+    };
+
+    let requestInProgress = false;
+    let lastResponseAt = null;
+    let printerObjects = [];
+    let excludedObjects = [];
+
+    function setStatus(message, state) {
+      elements.status.textContent = message;
+      elements.status.className = state;
+    }
+
+    async function postApi(body) {
+      let response;
+
+      try {
+        response = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+      } catch (error) {
+        const localError = new Error('Serveur local non lancé sur 127.0.0.1:3000. Lancez start-dashboard.bat ou npm start.');
+        localError.code = 'LOCAL_SERVER_OFFLINE';
+        throw localError;
+      }
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const apiError = new Error(result.error || result.details || `Erreur HTTP ${response.status}`);
+        apiError.code = result.code || 'LOCAL_SERVER_ERROR';
+        throw apiError;
+      }
+
+      return result;
+    }
+
+    function errorMessage(error) {
+      if (error.code === 'LOCAL_SERVER_OFFLINE') return error.message;
+      if (error.code === 'PRINTER_OFFLINE') return 'Imprimante éteinte ou inaccessible sur le réseau.';
+      if (error.code === 'PRINTER_TIMEOUT') return 'Imprimante éteinte, déconnectée ou sans réponse. Vérifiez son alimentation et le réseau.';
+      if (error.code === 'PRINTER_FIRMWARE_ERROR') return `Erreur firmware de l’imprimante : ${error.message}`;
+      if (error.code === 'PRINTER_PROTOCOL') return 'Réponse invalide du firmware de l’imprimante.';
+      return `Erreur de communication : ${error.message}`;
+    }
+
+    function updatePosition(position) {
+      const matches = position && position.match(/X\s*:\s*([-+]?\d*\.?\d+)\s*Y\s*:\s*([-+]?\d*\.?\d+)\s*Z\s*:\s*([-+]?\d*\.?\d+)/i);
+
+      if (!matches) {
+        throw new Error('Position invalide');
+      }
+
+      const x = Number(matches[1]);
+      const y = Number(matches[2]);
+      const z = Number(matches[3]);
+      const xPercent = Math.min(100, Math.max(0, x / 220 * 100));
+      const yPercent = Math.min(100, Math.max(0, y / 220 * 100));
+      const zPercent = Math.min(100, Math.max(0, z / 240 * 100));
+
+      elements.x.textContent = x.toFixed(2);
+      elements.y.textContent = y.toFixed(2);
+      elements.z.textContent = z.toFixed(2);
+      elements.marker.style.left = `${xPercent}%`;
+      elements.marker.style.top = `${100 - yPercent}%`;
+      elements.zMeterFill.style.width = `${zPercent}%`;
+    }
+
+    function parseGcode(text) {
+      const layers = [];
+      let layer = null;
+      let x = 0;
+      let y = 0;
+      let z = 0;
+      let absolute = true;
+      let lastPoint = null;
+
+      text.split(/\r?\n/).forEach((line) => {
+        const command = line.split(';')[0].trim().toUpperCase();
+        if (!command) return;
+
+        if (command.startsWith('G90')) absolute = true;
+        if (command.startsWith('G91')) absolute = false;
+
+        const zMatch = command.match(/\bZ(-?\d*\.?\d+)/);
+        if (zMatch) {
+          const nextZ = absolute ? Number(zMatch[1]) : z + Number(zMatch[1]);
+          if (!layer || Math.abs(nextZ - layer.z) > 0.001) {
+            layer = { z: nextZ, paths: [], currentPath: [] };
+            layers.push(layer);
+          }
+          z = nextZ;
+        }
+
+        if (!/^G[01]\b/.test(command)) return;
+        const xMatch = command.match(/\bX(-?\d*\.?\d+)/);
+        const yMatch = command.match(/\bY(-?\d*\.?\d+)/);
+        const nextX = xMatch ? (absolute ? Number(xMatch[1]) : x + Number(xMatch[1])) : x;
+        const nextY = yMatch ? (absolute ? Number(yMatch[1]) : y + Number(yMatch[1])) : y;
+        const point = { x: nextX, y: nextY };
+
+        if (!layer) {
+          layer = { z, paths: [], currentPath: [] };
+          layers.push(layer);
+        }
+
+        if (lastPoint && (x !== nextX || y !== nextY)) {
+          layer.currentPath.push(lastPoint, point);
+        }
+
+        x = nextX;
+        y = nextY;
+        lastPoint = point;
+      });
+
+      layers.forEach((entry) => {
+        if (entry.currentPath.length) entry.paths.push(entry.currentPath);
+        delete entry.currentPath;
+      });
+
+      return layers.filter((entry) => entry.paths.length);
+    }
+
+    function drawGcodePreview(layers, progress = 0) {
+      const canvas = elements.previewCanvas;
+      const bounds = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(bounds.width * ratio));
+      canvas.height = Math.max(1, Math.floor(bounds.height * ratio));
+      const context = canvas.getContext('2d');
+      context.scale(ratio, ratio);
+      const width = bounds.width;
+      const height = bounds.height;
+      context.clearRect(0, 0, width, height);
+
+      const points = layers.flatMap((entry) => entry.paths.flat());
+      if (!points.length) return;
+      const minX = Math.min(...points.map((point) => point.x));
+      const maxX = Math.max(...points.map((point) => point.x));
+      const minY = Math.min(...points.map((point) => point.y));
+      const maxY = Math.max(...points.map((point) => point.y));
+      const scale = Math.min((width - 42) / Math.max(1, maxX - minX), (height - 42) / Math.max(1, maxY - minY));
+      const offsetX = (width - (maxX - minX) * scale) / 2;
+      const offsetY = (height - (maxY - minY) * scale) / 2;
+      const completedLayers = Math.floor(layers.length * Math.min(100, Math.max(0, progress)) / 100);
+
+      context.lineWidth = 1;
+      layers.forEach((entry, index) => {
+        const lift = index * 0.35;
+        context.strokeStyle = index < completedLayers ? '#31d0aa' : 'rgba(143, 163, 181, 0.42)';
+        entry.paths.forEach((path) => {
+          context.beginPath();
+          path.forEach((point, pointIndex) => {
+            const screenX = offsetX + (point.x - minX) * scale + lift;
+            const screenY = height - offsetY - (point.y - minY) * scale - lift;
+            if (pointIndex % 2 === 0) context.moveTo(screenX, screenY);
+            else context.lineTo(screenX, screenY);
+          });
+          context.stroke();
+        });
+      });
+    }
+
+    async function loadLocalPreview(file) {
+      const text = await file.text();
+      const layers = parseGcode(text);
+      elements.previewFileName.textContent = file.name;
+      elements.previewStats.textContent = `${layers.length} couches · ${(text.length / 1024).toFixed(0)} Ko`;
+      drawGcodePreview(layers, Number(elements.printProgress.textContent) || 0);
+      window.currentGcodePreview = layers;
+    }
+
+    function parseJsonValue(value, fallback) {
+      if (typeof value !== 'string') {
+        return value ?? fallback;
+      }
+
+      try {
+        return JSON.parse(value);
+      } catch (error) {
+        return fallback;
+      }
+    }
+
+    function getObjectPoints(object) {
+      const polygon = object.polygon || object.outline || [];
+      return polygon.map((point) => Array.isArray(point)
+        ? { x: Number(point[0]), y: Number(point[1]) }
+        : { x: Number(point.x), y: Number(point.y) })
+        .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y));
+    }
+
+    function renderObjects(data) {
+      const parsedObjects = parseJsonValue(data.objects, []);
+      printerObjects = Array.isArray(parsedObjects) ? parsedObjects : [];
+      const parsedExcluded = parseJsonValue(data.excluded_objects, []);
+      excludedObjects = Array.isArray(parsedExcluded) ? parsedExcluded : [];
+      elements.bedObjects.replaceChildren();
+
+      printerObjects.forEach((object, index) => {
+        const name = object.name || `Objet ${index + 1}`;
+        const points = getObjectPoints(object);
+        if (points.length < 3) {
+          return;
+        }
+
+        const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        const excluded = excludedObjects.includes(name);
+        const current = data.current_object === name;
+
+        polygon.setAttribute('points', points.map((point) => `${point.x},${220 - point.y}`).join(' '));
+        polygon.classList.add('bed-object');
+        if (excluded) polygon.classList.add('excluded');
+        if (current) polygon.classList.add('current');
+        polygon.dataset.objectName = name;
+        polygon.addEventListener('click', () => excludeObject(name));
+        elements.bedObjects.append(polygon);
+
+      });
+    }
+
+    async function loadObjects() {
+      try {
+        renderObjects(await postApi(objectsRequestBody));
+      } catch (error) {
+        elements.actionResult.textContent = `Objets indisponibles : ${errorMessage(error)}`;
+      }
+    }
+
+    function renderGcodeFiles(data) {
+      const info = data.retGcodeFileInfo || {};
+      const files = String(info.fileInfo || '').split(';').filter(Boolean).map((entry) => {
+        const fields = entry.split(':');
+        return {
+          path: fields[0] && fields[1] ? `${fields[0]}/${fields[1]}` : '',
+          name: fields[1] || 'Fichier sans nom',
+          size: Number(fields[2]) || 0,
+          layerHeight: fields[3] || '--'
+        };
+      });
+
+      elements.gcodeFiles.replaceChildren();
+      files.forEach((file) => {
+        const item = document.createElement('div');
+        const name = document.createElement('span');
+        const meta = document.createElement('span');
+        const remove = document.createElement('button');
+
+        item.className = 'gcode-item';
+        name.className = 'gcode-name';
+        meta.className = 'gcode-meta';
+        remove.className = 'delete-gcode danger';
+        name.title = file.name;
+        name.textContent = file.name;
+        meta.textContent = `${(file.size / 1024 / 1024).toFixed(1)} Mo · couche ${file.layerHeight} mm`;
+        remove.type = 'button';
+        remove.textContent = 'Supprimer';
+        remove.addEventListener('click', () => deleteGcode(file));
+        item.append(name, meta, remove);
+        elements.gcodeFiles.append(item);
+      });
+    }
+
+    async function loadGcodeFiles() {
+      try {
+        renderGcodeFiles(await postApi({ method: 'get', params: { reqGcodeFile: 1 } }));
+      } catch (error) {
+        elements.gcodeFiles.textContent = errorMessage(error);
+      }
+    }
+
+    async function deleteGcode(file) {
+      if (!window.confirm(`Supprimer définitivement « ${file.name} » de l’imprimante ?`)) {
+        return;
+      }
+
+      elements.uploadResult.textContent = `Suppression de ${file.name}...`;
+
+      try {
+        await postApi({ method: 'set', params: { opGcodeFile: `deleteprt:${file.path}` } });
+        elements.uploadResult.textContent = `${file.name} supprimé.`;
+        await loadGcodeFiles();
+      } catch (error) {
+        elements.uploadResult.textContent = `Échec de la suppression : ${errorMessage(error)}`;
+      }
+    }
+
+    async function sendAction(params, confirmation) {
+      if (!window.confirm(confirmation)) return;
+      elements.actionResult.textContent = 'Commande envoyée...';
+
+      try {
+        await postApi({ method: 'set', params });
+        elements.actionResult.textContent = 'Commande confirmée par l’imprimante.';
+        await refreshDashboard();
+      } catch (error) {
+        elements.actionResult.textContent = `Échec : ${error.message}`;
+      }
+    }
+
+    async function uploadGcode() {
+      const file = elements.gcodeFile.files[0];
+
+      if (!file) {
+        elements.uploadResult.textContent = 'Sélectionnez un fichier .gcode.';
+        return;
+      }
+
+      if (!file.name.toLowerCase().endsWith('.gcode')) {
+        elements.uploadResult.textContent = 'Seuls les fichiers .gcode sont acceptés.';
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', file, file.name);
+      elements.uploadResult.textContent = `Envoi de ${file.name}...`;
+
+      try {
+        const response = await fetch(`${API_URL.replace('/api', '')}/upload/${encodeURIComponent(file.name)}`, {
+          method: 'POST',
+          body: formData
+        });
+        const result = await response.text();
+
+        if (!response.ok) {
+          throw new Error(result || `HTTP ${response.status}`);
+        }
+
+        elements.uploadResult.textContent = 'Fichier envoyé à l’imprimante.';
+        elements.gcodeFile.value = '';
+        await loadGcodeFiles();
+      } catch (error) {
+        elements.uploadResult.textContent = `Échec de l’envoi : ${error.message}`;
+      }
+    }
+
+    function excludeObject(name) {
+      if (excludedObjects.includes(name)) return;
+      sendAction({ excludeObjects: [name] }, `Exclure l’objet « ${name} » de l’impression ?`)
+        .then(loadObjects);
+    }
+
+    function updateError(data) {
+      const error = data.err;
+      const code = error && Number(error.errcode);
+      elements.errorCard.classList.toggle('visible', Number.isFinite(code) && code > 0);
+      if (code > 0) elements.errorText.textContent = `Code ${code}${error.key ? ` · ${error.key}` : ''}`;
+    }
+
+    function isVideoField(key) {
+      return key.toLowerCase().includes('video');
+    }
+
+    function formatTelemetryValue(value) {
+      if (value === null || typeof value === 'undefined') {
+        return '--';
+      }
+
+      if (typeof value === 'object') {
+        return JSON.stringify(value);
+      }
+
+      return String(value);
+    }
+
+    function formatTelemetryKey(key) {
+      return key.replace(/([a-z])([A-Z])/g, '$1 $2');
+    }
+
+    function formatDuration(seconds) {
+      const totalSeconds = Number(seconds);
+
+      if (!Number.isFinite(totalSeconds) || totalSeconds < 0) {
+        return '--';
+      }
+
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor(totalSeconds % 3600 / 60);
+      return hours > 0 ? `${hours} h ${String(minutes).padStart(2, '0')} min` : `${minutes} min`;
+    }
+
+    function getPrinterState(state) {
+      const states = {
+        0: 'Prêt',
+        1: 'Impression',
+        2: 'Pause',
+        3: 'Terminé',
+        4: 'Erreur'
+      };
+
+      return states[state] || String(state ?? '--');
+    }
+
+    function updateOverview(data) {
+      const filePath = typeof data.printFileName === 'string' ? data.printFileName : '';
+      const fileName = filePath ? filePath.split(/[\\/]/).pop() : 'Aucun fichier en impression';
+      const progress = Number(data.printProgress);
+      const boundedProgress = Number.isFinite(progress) ? Math.min(100, Math.max(0, progress)) : 0;
+
+      elements.overviewState.textContent = data.state === 1 ? 'Impression en cours' : getPrinterState(data.state);
+      elements.overviewFile.textContent = fileName;
+      elements.printProgress.textContent = Number.isFinite(progress) ? progress.toFixed(0) : '--';
+      elements.progressFill.style.width = `${boundedProgress}%`;
+      elements.jobElapsed.textContent = `Écoulé ${formatDuration(data.printJobTime)}`;
+      elements.jobRemaining.textContent = `Restant ${formatDuration(data.printLeftTime)}`;
+      elements.printerState.textContent = getPrinterState(data.state);
+      elements.layer.textContent = Number(data.layer) > 0 ? data.layer : 'Non disponible';
+      elements.speed.textContent = data.realTimeSpeed ?? '--';
+      elements.flow.textContent = data.curFlowratePct ?? '--';
+    }
+
+    function renderTelemetry(data) {
+      elements.telemetryGrid.replaceChildren();
+      const groups = new Map([
+        ['Températures', []],
+        ['Impression', []],
+        ['Mouvement et ventilation', []],
+        ['Système et autres données', []]
+      ]);
+
+      Object.entries(data).forEach(([key, value]) => {
+        if (isVideoField(key)) {
+          return;
+        }
+
+        const lowerKey = key.toLowerCase();
+        const group = lowerKey.includes('temp') ? 'Températures'
+          : lowerKey.includes('print') || lowerKey.includes('layer') || lowerKey.includes('progress') || lowerKey.includes('material') ? 'Impression'
+            : lowerKey.includes('fan') || lowerKey.includes('speed') || lowerKey.includes('flow') || lowerKey.includes('velocity') || lowerKey.includes('accel') ? 'Mouvement et ventilation'
+              : 'Système et autres données';
+
+        groups.get(group).push([key, value]);
+      });
+
+      groups.forEach((entries, groupName) => {
+        if (entries.length === 0) {
+          return;
+        }
+
+        const group = document.createElement('section');
+        const title = document.createElement('h3');
+        const grid = document.createElement('div');
+
+        group.className = 'telemetry-group';
+        title.className = 'telemetry-group-title';
+        title.textContent = groupName;
+        grid.className = 'telemetry-grid';
+        group.append(title, grid);
+
+        entries.forEach(([key, value]) => {
+          const item = document.createElement('div');
+          const label = document.createElement('span');
+          const content = document.createElement('span');
+
+          item.className = 'telemetry-item';
+          label.className = 'telemetry-key';
+          content.className = 'telemetry-value';
+          label.textContent = formatTelemetryKey(key);
+          content.textContent = formatTelemetryValue(value);
+          item.append(label, content);
+          grid.append(item);
+        });
+
+        elements.telemetryGrid.append(group);
+      });
+    }
+
+    async function refreshDashboard() {
+      if (requestInProgress) {
+        return;
+      }
+
+      requestInProgress = true;
+      const requestStartedAt = performance.now();
+
+      try {
+        const data = await postApi(requestBody);
+        const responseReceivedAt = performance.now();
+        const temperature = Number.parseFloat(data.nozzleTemp);
+
+        if (!Number.isFinite(temperature)) {
+          throw new Error('Température invalide');
+        }
+
+        elements.nozzleTemp.textContent = temperature.toFixed(1);
+        elements.bedTemp.textContent = Number.parseFloat(data.bedTemp0).toFixed(1);
+        elements.bedTarget.textContent = data.targetBedTemp0 ?? '--';
+        updatePosition(data.curPosition);
+        updateError(data);
+        renderTelemetry(data);
+        updateOverview(data);
+        if (window.currentGcodePreview) {
+          drawGcodePreview(window.currentGcodePreview, Number(data.printProgress) || 0);
+        }
+        elements.lastUpdate.textContent = new Date().toLocaleTimeString('fr-FR');
+        elements.requestDuration.textContent = Math.round(responseReceivedAt - requestStartedAt);
+
+        if (lastResponseAt !== null) {
+          elements.actualRefresh.textContent = Math.round(responseReceivedAt - lastResponseAt);
+        }
+
+        lastResponseAt = responseReceivedAt;
+        setStatus('Serveur connecté', 'online');
+      } catch (error) {
+        setStatus(errorMessage(error), 'error');
+      } finally {
+        requestInProgress = false;
+      }
+    }
+
+    refreshDashboard();
+    loadObjects();
+    loadGcodeFiles();
+    window.setInterval(refreshDashboard, 10);
+    window.setInterval(loadObjects, 2000);
+    window.setInterval(loadGcodeFiles, 10000);
+
+    elements.clearError.addEventListener('click', () => sendAction({ cleanErr: 1 }, 'Acquitter l’erreur de l’imprimante ?'));
+    elements.gcodeFile.addEventListener('change', uploadGcode);
+    elements.previewFile.addEventListener('change', (event) => {
+      const file = event.target.files[0];
+      if (file) loadLocalPreview(file).catch(() => {
+        elements.previewStats.textContent = 'G-code illisible';
+      });
+    });
+    window.addEventListener('resize', () => {
+      if (window.currentGcodePreview) {
+        drawGcodePreview(window.currentGcodePreview, Number(elements.printProgress.textContent) || 0);
+      }
+    });
+    document.querySelectorAll('[data-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const action = button.dataset.action;
+        sendAction({ [action]: 1 }, `Confirmer la commande « ${action} » ?`);
+      });
+    });
+  </script>
+</body>
+</html>
